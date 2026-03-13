@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reclamar Stake E2X • 0xda0c27269c049e915e2cc7e5f1a7a2f838ec8dec</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+    <style>
+        body { background: #0a0a0a; color: #fff; font-family: system-ui; }
+        .card { background: #111827; border-radius: 16px; }
+    </style>
+</head>
+<body class="min-h-screen py-12">
+<div class="max-w-2xl mx-auto px-4">
+    <div class="text-center mb-8">
+        <h1 class="text-4xl font-bold text-emerald-400">Reclamar Stake E2X</h1>
+        <p class="text-gray-400 mt-2">Contrato: 0xda0c27269c049e915e2cc7e5f1a7a2f838ec8dec</p>
+    </div>
+
+    <!-- Connect -->
+    <div class="card p-6 mb-6">
+        <button id="connectBtn" 
+                class="w-full bg-emerald-500 hover:bg-emerald-600 text-black font-bold py-4 rounded-2xl text-lg">
+            Conectar MetaMask
+        </button>
+        <div id="walletInfo" class="hidden mt-4 text-center">
+            <p class="text-sm text-gray-400">Conectado como:</p>
+            <p id="addressDisplay" class="font-mono text-emerald-300 break-all"></p>
+        </div>
+    </div>
+
+    <!-- Verificar Stake -->
+    <div class="card p-6 mb-6">
+        <h2 class="text-xl font-semibold mb-4">1. Verificar tu Stake</h2>
+        <button id="verifyBtn" 
+                class="w-full bg-blue-600 hover:bg-blue-700 py-3 rounded-2xl font-medium">
+            Verificar stakeLists (índice 0)
+        </button>
+        <pre id="stakeResult" class="mt-4 text-xs bg-black p-4 rounded-2xl font-mono overflow-auto max-h-48 hidden"></pre>
+    </div>
+
+    <!-- stakeEnd -->
+    <div class="card p-6 mb-6">
+        <h2 class="text-xl font-semibold mb-4">2. Finalizar Stake (stakeEnd)</h2>
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm text-gray-400 mb-1">stakeIndex</label>
+                <input id="stakeIndex" type="number" value="0" 
+                       class="w-full bg-gray-900 border border-gray-700 rounded-2xl px-4 py-3 text-white">
+            </div>
+            <div>
+                <label class="block text-sm text-gray-400 mb-1">newStakedAmount (usa 0 para terminar todo)</label>
+                <input id="newAmount" type="number" value="0" 
+                       class="w-full bg-gray-900 border border-gray-700 rounded-2xl px-4 py-3 text-white">
+            </div>
+        </div>
+        <div class="mt-4">
+            <label class="block text-sm text-gray-400 mb-1">Gas Limit (máx. recomendado 30.000.000)</label>
+            <input id="gasLimitEnd" type="number" value="25000000" 
+                   class="w-full bg-gray-900 border border-gray-700 rounded-2xl px-4 py-3 text-white">
+        </div>
+        <button id="endBtn" 
+                class="mt-6 w-full bg-red-600 hover:bg-red-700 py-4 rounded-2xl font-bold text-lg">
+            EJECUTAR stakeEnd
+        </button>
+    </div>
+
+    <!-- Alternativa xfLobbyExit -->
+    <div class="card p-6 mb-6">
+        <h2 class="text-xl font-semibold mb-4">Alternativa: xfLobbyExit (si stakeEnd falla)</h2>
+        <div>
+            <label class="block text-sm text-gray-400 mb-1">enterDay (tu día de entrada fue 3)</label>
+            <input id="enterDay" type="number" value="3" 
+                   class="w-full bg-gray-900 border border-gray-700 rounded-2xl px-4 py-3 text-white">
+        </div>
+        <div class="mt-4">
+            <label class="block text-sm text-gray-400 mb-1">Gas Limit</label>
+            <input id="gasLimitLobby" type="number" value="15000000" 
+                   class="w-full bg-gray-900 border border-gray-700 rounded-2xl px-4 py-3 text-white">
+        </div>
+        <button id="lobbyBtn" 
+                class="mt-6 w-full bg-amber-600 hover:bg-amber-700 py-4 rounded-2xl font-bold text-lg">
+            EJECUTAR xfLobbyExit
+        </button>
+    </div>
+
+    <!-- Log -->
+    <div class="card p-6">
+        <h2 class="text-xl font-semibold mb-4">Log / Resultado</h2>
+        <div id="log" class="bg-black text-emerald-300 font-mono text-sm p-4 rounded-2xl h-64 overflow-auto"></div>
+    </div>
+
+    <div class="text-center text-xs text-gray-500 mt-8">
+        Abre este archivo en Chrome/Firefox con MetaMask • Usa bajo tu propio riesgo
+    </div>
+</div>
+
+<script>
+    const CONTRACT_ADDRESS = "0xda0c27269c049e915e2cc7e5f1a7a2f838ec8dec";
+    
+    const ABI = [
+        {
+            "inputs": [{"internalType":"address","name":"","type":"address"},{"internalType":"uint256","name":"","type":"uint256"}],
+            "name": "stakeLists",
+            "outputs": [
+                {"internalType":"uint40","name":"stakedId","type":"uint40"},
+                {"internalType":"uint72","name":"stakedSuns","type":"uint72"},
+                {"internalType":"uint72","name":"stakeShares","type":"uint72"},
+                {"internalType":"uint16","name":"lockedDay","type":"uint16"},
+                {"internalType":"uint16","name":"stakedDays","type":"uint16"},
+                {"internalType":"uint16","name":"unlockedDay","type":"uint16"}
+            ],
+            "stateMutability": "view",
+            "type": "function"
+        },
+        {
+            "inputs": [{"internalType":"uint256","name":"stakeIndex","type":"uint256"},{"internalType":"uint256","name":"newStakedAmount","type":"uint256"}],
+            "name": "stakeEnd",
+            "outputs": [],
+            "stateMutability": "nonpayable",
+            "type": "function"
+        },
+        {
+            "inputs": [{"internalType":"uint256","name":"enterDay","type":"uint256"}],
+            "name": "xfLobbyExit",
+            "outputs": [],
+            "stateMutability": "nonpayable",
+            "type": "function"
+        }
+    ];
+
+    let provider, signer, contract, userAddress;
+
+    function log(msg) {
+        const logEl = document.getElementById('log');
+        logEl.innerHTML += `<div class="mb-1">${msg}</div>`;
+        logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    async function connectWallet() {
+        if (!window.ethereum) return alert("Instala MetaMask");
+        provider = new ethers.providers.Web3Provider(window.ethereum);
+        await provider.send("eth_requestAccounts", []);
+        signer = provider.getSigner();
+        userAddress = await signer.getAddress();
+        
+        document.getElementById('addressDisplay').textContent = userAddress;
+        document.getElementById('walletInfo').classList.remove('hidden');
+        document.getElementById('connectBtn').classList.add('hidden');
+        
+        contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+        log(`✅ Conectado: ${userAddress}`);
+    }
+
+    async function verifyStake() {
+        if (!contract) return alert("Conecta primero");
+        log("Consultando stakeLists...");
+        try {
+            const result = await contract.stakeLists(userAddress, 0);
+            const data = {
+                stakedId: result[0].toString(),
+                stakedSuns: result[1].toString(),
+                stakeShares: result[2].toString(),
+                lockedDay: result[3].toString(),
+                stakedDays: result[4].toString(),
+                unlockedDay: result[5].toString()
+            };
+            document.getElementById('stakeResult').textContent = JSON.stringify(data, null, 2);
+            document.getElementById('stakeResult').classList.remove('hidden');
+            log("✅ Stake verificado (unlockedDay = " + data.unlockedDay + ")");
+        } catch (e) {
+            log("❌ Error: " + e.message);
+        }
+    }
+
+    async function callStakeEnd() {
+        if (!contract) return alert("Conecta primero");
+        const index = parseInt(document.getElementById('stakeIndex').value);
+        const amount = parseInt(document.getElementById('newAmount').value);
+        const gas = parseInt(document.getElementById('gasLimitEnd').value);
+
+        if (gas > 30000000) return alert("Máximo 30M gas permitido por Ethereum");
+
+        log(`Enviando stakeEnd(${index}, ${amount}) con gas ${gas}...`);
+        try {
+            const tx = await contract.stakeEnd(index, amount, { gasLimit: gas });
+            log(`✅ Tx enviada: <a href="https://etherscan.io/tx/${tx.hash}" target="_blank" class="underline">${tx.hash}</a>`);
+            const receipt = await tx.wait();
+            log(`🎉 Transacción confirmada! Revisa tu balance.`);
+        } catch (e) {
+            if (e.code === "INSUFFICIENT_FUNDS") log("❌ Fondos insuficientes para gas");
+            else if (e.message.includes("out of gas")) log("❌ OUT OF GAS → Prueba con más gas o usa la alternativa xfLobbyExit");
+            else log("❌ Error: " + e.message);
+        }
+    }
+
+    async function callLobbyExit() {
+        if (!contract) return alert("Conecta primero");
+        const day = parseInt(document.getElementById('enterDay').value);
+        const gas = parseInt(document.getElementById('gasLimitLobby').value);
+
+        if (gas > 30000000) return alert("Máximo 30M gas permitido por Ethereum");
+
+        log(`Enviando xfLobbyExit(${day}) con gas ${gas}...`);
+        try {
+            const tx = await contract.xfLobbyExit(day, { gasLimit: gas });
+            log(`✅ Tx enviada: <a href="https://etherscan.io/tx/${tx.hash}" target="_blank" class="underline">${tx.hash}</a>`);
+            await tx.wait();
+            log(`🎉 ¡Lobby exit ejecutado! Revisa tu wallet.`);
+        } catch (e) {
+            if (e.message.includes("out of gas")) log("❌ OUT OF GAS → Prueba con más gas o stakeEnd");
+            else log("❌ Error: " + e.message);
+        }
+    }
+
+    // Event listeners
+    document.getElementById('connectBtn').onclick = connectWallet;
+    document.getElementById('verifyBtn').onclick = verifyStake;
+    document.getElementById('endBtn').onclick = callStakeEnd;
+    document.getElementById('lobbyBtn').onclick = callLobbyExit;
+
+    // Tailwind init
+    tailwind.config = { content: ["*"] };
+</script>
+</body>
+</html>
